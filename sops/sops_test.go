@@ -133,3 +133,11 @@ func TestReadBoundedFIFO(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+// hybrid.age.yaml was encrypted by sops 3.13.3 to a post-quantum hybrid recipient.
+func TestDecryptUpstreamHybrid(t *testing.T) {
+	secrets, err := Decrypt(fixture(t, "hybrid.age.yaml"), identities(t, "identity-hybrid.txt"), DefaultLimits)
+	if err != nil || len(secrets) != 1 || secrets[0] != (Secret{"x", "y"}) {
+		t.Fatal(secrets, err)
+	}
+}

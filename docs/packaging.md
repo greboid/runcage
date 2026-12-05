@@ -76,8 +76,8 @@ Optional:
 - systemd 254 or later for the Docker drop-in (`ImportCredential=`).
 
 Not needed: `sops`, `age`, or `systemd-creds` executables. Decryption is in
-process and credentials are decrypted over varlink. `sops` and `age-keygen`
-are only needed by administrators to create documents and keys.
+process and credentials are decrypted over varlink. Keys are managed with
+`runcage key`; `sops` is only needed by administrators to create documents.
 
 Without systemd, only the plain identity file (`/etc/credstore/age-key`) is
 available. Skip the drop-in.

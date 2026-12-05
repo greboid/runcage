@@ -122,10 +122,28 @@ type ageStanza struct {
 	recipient, enc string
 }
 
-func wrapDataKey(dataKey []byte, recipient string) (ageStanza, error) {
-	r, err := age.ParseX25519Recipient(recipient)
+// ParseRecipient parses a native age recipient: post-quantum hybrid
+// (age1pq1...) or X25519 (age1...).
+func ParseRecipient(s string) (age.Recipient, error) {
+	var (
+		r   age.Recipient
+		err error
+	)
+	if strings.HasPrefix(s, "age1pq1") {
+		r, err = age.ParseHybridRecipient(s)
+	} else {
+		r, err = age.ParseX25519Recipient(s)
+	}
 	if err != nil {
-		return ageStanza{}, fmt.Errorf("invalid age recipient %q", recipient)
+		return nil, fmt.Errorf("invalid age recipient %q", s)
+	}
+	return r, nil
+}
+
+func wrapDataKey(dataKey []byte, recipient string) (ageStanza, error) {
+	r, err := ParseRecipient(recipient)
+	if err != nil {
+		return ageStanza{}, err
 	}
 	var buf bytes.Buffer
 	aw := armor.NewWriter(&buf)

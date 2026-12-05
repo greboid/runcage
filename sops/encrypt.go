@@ -13,8 +13,9 @@ import (
 // Returned by Rekey without identities when recipients would change.
 var ErrIdentityRequired = errors.New("an age identity is required to change recipients")
 
+// Recipients are native age recipients, as ParseRecipient accepts.
 // Comments are dropped.
-func Encrypt(plaintext []byte, recipients []*age.X25519Recipient, limits Limits) ([]byte, error) {
+func Encrypt(plaintext []byte, recipients []string, limits Limits) ([]byte, error) {
 	if len(recipients) == 0 {
 		return nil, errors.New("no age recipients given")
 	}
@@ -54,11 +55,7 @@ func Encrypt(plaintext []byte, recipients []*age.X25519Recipient, limits Limits)
 		return nil, err
 	}
 	defer clear(dataKey)
-	names := make([]string, len(recipients))
-	for i, r := range recipients {
-		names[i] = r.String()
-	}
-	if d.meta.age, err = wrapDataKeyFor(dataKey, names); err != nil {
+	if d.meta.age, err = wrapDataKeyFor(dataKey, recipients); err != nil {
 		return nil, err
 	}
 	if err := d.seal(dataKey, values); err != nil {
@@ -81,8 +78,8 @@ func Recipients(encrypted []byte) ([]string, error) {
 // path trusts the labels.
 func Rekey(encrypted []byte, identities []age.Identity, add, remove []string, limits Limits) ([]byte, bool, error) {
 	for _, r := range slices.Concat(add, remove) {
-		if _, err := age.ParseX25519Recipient(r); err != nil {
-			return nil, false, fmt.Errorf("invalid age recipient %q", r)
+		if _, err := ParseRecipient(r); err != nil {
+			return nil, false, err
 		}
 	}
 	d, err := parseEncrypted(encrypted)

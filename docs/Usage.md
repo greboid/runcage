@@ -14,13 +14,13 @@ Documents are encrypted to the age public key of every host that will run
 them:
 
 ```sh
-sudo systemd-creds decrypt --name=age-key /etc/credstore.encrypted/age-key - | age-keygen -y
+sudo runcage key list
 # or, with a plain identity file
 sudo age-keygen -y /etc/credstore/age-key
 ```
 
-This prints a recipient such as `age1qqqq...`. It is a public key and can be
-kept in the repository.
+This prints a recipient such as `age1pq1...` (post-quantum hybrid) or
+`age1...` (X25519). It is a public key and can be kept in the repository.
 
 ### 2. Write and encrypt the document
 
@@ -32,7 +32,7 @@ cat > secrets.yaml <<'EOF'
 DATABASE_PASSWORD: "correct horse battery staple"
 API_KEY: "abc123"
 EOF
-sops --encrypt --age age1qqqq... --input-type yaml --output-type yaml secrets.yaml > secrets.sops.yaml
+sops --encrypt --age age1pq1... --input-type yaml --output-type yaml secrets.yaml > secrets.sops.yaml
 rm secrets.yaml
 ```
 

@@ -41,21 +41,38 @@ The identity is read on every container start, from the first that exists:
    `age-key` (host key, TPM2 or both), decrypted through systemd-creds'
    varlink socket. Needs systemd 258+ with `systemd-creds.socket` active.
 
-   Generate a key and seal it without writing the plaintext to disk
-   (`age-keygen` prints the public key on stderr):
+   Generate a post-quantum hybrid key and seal it, without writing the
+   plaintext to disk. It prints the recipient:
 
    ```sh
-   install -d -m 0700 /etc/credstore.encrypted
-   age-keygen | systemd-creds encrypt --name=age-key --with-key=host+tpm2 - /etc/credstore.encrypted/age-key
+   runcage key add
    ```
 
-   Print the recipient again later with
-   `systemd-creds decrypt --name=age-key /etc/credstore.encrypted/age-key - | age-keygen -y`.
+   See "Managing keys" below.
 
 3. `/etc/credstore/age-key`: a plain age identity file.
 
 Plain identity files (1 and 3) must be root-owned with no group or other
 permissions.
+
+### Managing keys
+
+`runcage key` edits the encrypted credential through systemd-creds' varlink
+socket; run it as root. The credential is the first of
+`/etc/credstore.encrypted/age-key` and `/run/credstore.encrypted/age-key`
+that exists, following symlinks, or `--credential PATH`. It is sealed with
+`--with-key` (default `host+tpm2`; `null` is refused).
+
+```sh
+runcage key list               # recipients, one per line
+runcage key add                # add a post-quantum hybrid identity (--x25519 for X25519)
+runcage key remove RECIPIENT   # refuses to remove the only identity
+```
+
+`add` creates the credential when it is missing. A credential can hold
+several identities; documents encrypted to any of them decrypt. To replace a
+key, add the new one, restart Docker, re-encrypt documents to it, then remove
+the old one and restart Docker again.
 
 ### Unsealing once per Docker start
 

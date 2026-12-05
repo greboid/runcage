@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"filippo.io/age"
 )
 
 func testdata(t *testing.T, name string) []byte {
@@ -152,5 +154,51 @@ func TestRecipients(t *testing.T) {
 	r := Recipients(ids)
 	if len(r) != 1 || !strings.HasPrefix(r[0], "age1") {
 		t.Fatalf("got %v", r)
+	}
+}
+
+func TestHybridIdentity(t *testing.T) {
+	id, err := age.GenerateHybridIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids, err := Parse([]byte("# comment\n" + id.String() + "\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := Recipients(ids); len(r) != 1 || r[0] != id.Recipient().String() || !strings.HasPrefix(r[0], "age1pq1") {
+		t.Fatal(r)
+	}
+}
+
+func TestVarlinkWithKey(t *testing.T) {
+	for in, want := range map[string]string{"host+tpm2": "host_tpm2", "auto": "auto", "tpm2-with-public-key": "tpm2_with_public_key"} {
+		if got, err := varlinkWithKey(in); err != nil || got != want {
+			t.Fatal(in, got, err)
+		}
+	}
+	for _, in := range []string{"null", "", "bogus"} {
+		if _, err := varlinkWithKey(in); err == nil {
+			t.Fatal("accepted", in)
+		}
+	}
+}
+
+func TestCredsEncrypt(t *testing.T) {
+	blob := base64.StdEncoding.EncodeToString([]byte("sealed"))
+	client := fakeServer(t, func(method string, params json.RawMessage) string {
+		var p struct{ Name, Data, WithKey string }
+		_ = json.Unmarshal(params, &p)
+		if method != CredsInterface+".Encrypt" || p.Name != "age-key" || p.WithKey != "host_tpm2" || p.Data != base64.StdEncoding.EncodeToString([]byte("plain")) {
+			t.Errorf("unexpected call %s %+v", method, p)
+		}
+		return fmt.Sprintf(`{"parameters":{"blob":%q}}`, blob)
+	})
+	got, err := client.Encrypt(context.Background(), "age-key", []byte("plain"), "host+tpm2")
+	if err != nil || got != blob {
+		t.Fatalf("got %q %v", got, err)
+	}
+	if _, err := client.Encrypt(context.Background(), "age-key", []byte("plain"), "null"); err == nil {
+		t.Error("null key accepted")
 	}
 }

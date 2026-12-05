@@ -22,7 +22,7 @@ func newIdentity(t *testing.T) *age.X25519Identity {
 
 func TestEncryptRoundTrip(t *testing.T) {
 	a, b := newIdentity(t), newIdentity(t)
-	doc, err := Encrypt([]byte("db_password: hunter2\nempty: \"\"\ntoken: \"line1\\nline2\"\n"), []*age.X25519Recipient{a.Recipient(), b.Recipient()}, DefaultLimits)
+	doc, err := Encrypt([]byte("db_password: hunter2\nempty: \"\"\ntoken: \"line1\\nline2\"\n"), []string{a.Recipient().String(), b.Recipient().String()}, DefaultLimits)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func TestEncryptRoundTrip(t *testing.T) {
 // An empty value leaves the MAC unchanged, so this needs no key to add.
 func TestDecryptRejectsUnencrypted(t *testing.T) {
 	id := newIdentity(t)
-	doc, err := Encrypt([]byte("a: b\n"), []*age.X25519Recipient{id.Recipient()}, DefaultLimits)
+	doc, err := Encrypt([]byte("a: b\n"), []string{id.Recipient().String()}, DefaultLimits)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestDecryptRejectsUnencrypted(t *testing.T) {
 }
 
 func TestEncryptRejections(t *testing.T) {
-	r := []*age.X25519Recipient{newIdentity(t).Recipient()}
+	r := []string{newIdentity(t).Recipient().String()}
 	for _, in := range []string{"a: 1\n", "a: {b: c}\n", "sops: x\n", "a_unencrypted: x\n", "", "x.y z: a\n"} {
 		if _, err := Encrypt([]byte(in), r, DefaultLimits); err == nil {
 			t.Errorf("%q accepted", in)
@@ -123,7 +123,7 @@ func TestRekeyRejectsUnencrypted(t *testing.T) {
 
 func TestRekeyKeepsVersion(t *testing.T) {
 	a := newIdentity(t)
-	doc, err := Encrypt([]byte("a: b\n"), []*age.X25519Recipient{a.Recipient()}, DefaultLimits)
+	doc, err := Encrypt([]byte("a: b\n"), []string{a.Recipient().String()}, DefaultLimits)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +140,7 @@ func TestRekeyKeepsVersion(t *testing.T) {
 // A label that does not match its stanza is rewrapped to the label.
 func TestRekeyRewrapsStanzas(t *testing.T) {
 	a, b, c := newIdentity(t), newIdentity(t), newIdentity(t)
-	doc, err := Encrypt([]byte("a: b\n"), []*age.X25519Recipient{a.Recipient()}, DefaultLimits)
+	doc, err := Encrypt([]byte("a: b\n"), []string{a.Recipient().String()}, DefaultLimits)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,5 +206,36 @@ func TestRekeyRotatesComments(t *testing.T) {
 	want := []string{" compose-sops test document", " plain", "ENC[AES256_GCM,data:AAAA,iv:" + strings.Repeat("A", 43) + "=,tag:" + strings.Repeat("A", 22) + "==,type:comment]"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("got %q", got)
+	}
+}
+
+func TestEncryptHybrid(t *testing.T) {
+	pq, err := age.GenerateHybridIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	x := newIdentity(t)
+	doc, err := Encrypt([]byte("a: b\n"), []string{pq.Recipient().String(), x.Recipient().String()}, DefaultLimits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []age.Identity{pq, x} {
+		if _, err := Decrypt(doc, []age.Identity{id}, DefaultLimits); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Rekeying to drop the X25519 recipient leaves only the hybrid one.
+	out, changed, err := Rekey(doc, []age.Identity{pq}, nil, []string{x.Recipient().String()}, DefaultLimits)
+	if err != nil || !changed {
+		t.Fatal(changed, err)
+	}
+	if r, _ := Recipients(out); !slices.Equal(r, []string{pq.Recipient().String()}) {
+		t.Fatal(r)
+	}
+	if _, err := Decrypt(out, []age.Identity{x}, DefaultLimits); err == nil {
+		t.Fatal("removed recipient can still decrypt")
+	}
+	if _, err := ParseRecipient("age1pq1bad"); err == nil {
+		t.Fatal("accepted an invalid hybrid recipient")
 	}
 }

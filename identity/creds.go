@@ -68,6 +68,46 @@ func (c *CredsClient) Decrypt(ctx context.Context, name, blob string) ([]byte, e
 	return data, nil
 }
 
+// Encrypt seals data as a system credential. withKey is a systemd-creds
+// --with-key value such as host+tpm2. The blob is the credential file's content.
+func (c *CredsClient) Encrypt(ctx context.Context, name string, data []byte, withKey string) (string, error) {
+	key, err := varlinkWithKey(withKey)
+	if err != nil {
+		return "", err
+	}
+	type params struct {
+		Name    string `json:"name,omitempty"`
+		Data    string `json:"data"`
+		WithKey string `json:"withKey"`
+	}
+	var reply struct {
+		Blob string `json:"blob"`
+	}
+	conn, err := varlink.NewConnection(ctx, c.address)
+	if err != nil {
+		return "", fmt.Errorf("cannot connect to %s: %w", c.address, err)
+	}
+	defer conn.Close()
+	if err := conn.Call(ctx, CredsInterface+".Encrypt", params{Name: name, Data: base64.StdEncoding.EncodeToString(data), WithKey: key}, &reply); err != nil {
+		return "", callError("Encrypt", err)
+	}
+	if _, err := base64.StdEncoding.DecodeString(reply.Blob); err != nil {
+		return "", fmt.Errorf("%s.Encrypt returned an invalid credential", CredsInterface)
+	}
+	return reply.Blob, nil
+}
+
+// varlinkWithKey maps a systemd-creds --with-key value to the varlink enum.
+// null is refused: it gives neither confidentiality nor authenticity.
+func varlinkWithKey(s string) (string, error) {
+	k := strings.NewReplacer("+", "_", "-", "_").Replace(s)
+	switch k {
+	case "auto", "host", "tpm2", "tpm2_with_public_key", "host_tpm2", "host_tpm2_with_public_key":
+		return k, nil
+	}
+	return "", fmt.Errorf("unsupported credential key %q (use host, tpm2, host+tpm2 or auto)", s)
+}
+
 func callError(method string, err error) error {
 	if _, ok := errors.AsType[*varlink.InterfaceNotFound](err); ok {
 		return fmt.Errorf("%s interface is not provided by this systemd (requires systemd >= 258)", CredsInterface)

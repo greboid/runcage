@@ -83,7 +83,7 @@ func Parse(raw []byte) ([]age.Identity, error) {
 			strings.HasPrefix(trimmed, "ecdsa-sha2-"):
 			return nil, fmt.Errorf("age identity line %d: SSH public keys are not supported", lineNo)
 		case !strings.HasPrefix(upper, "AGE-SECRET-KEY-"):
-			return nil, fmt.Errorf("age identity line %d: unsupported line (only AGE-SECRET-KEY-1... identities are supported)", lineNo)
+			return nil, fmt.Errorf("age identity line %d: unsupported line (only native AGE-SECRET-KEY-... identities are supported)", lineNo)
 		}
 		kept.WriteString(trimmed)
 		kept.WriteByte('\n')
@@ -138,7 +138,10 @@ func readMessage(path string, err error) string {
 func Recipients(ids []age.Identity) []string {
 	var out []string
 	for _, id := range ids {
-		if x, ok := id.(*age.X25519Identity); ok {
+		switch x := id.(type) {
+		case *age.HybridIdentity:
+			out = append(out, x.Recipient().String())
+		case *age.X25519Identity:
 			out = append(out, x.Recipient().String())
 		}
 	}
