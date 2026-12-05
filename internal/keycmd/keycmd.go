@@ -28,7 +28,7 @@ const (
   runcage key add    [--credential PATH] [--with-key KEY] [--x25519]
   runcage key remove [--credential PATH] [--with-key KEY] RECIPIENT`
 
-	defaultWithKey = "host+tpm2"
+	defaultWithKey = "auto"
 	maxCredential  = 4 << 20
 	timeout        = time.Minute
 	maxLinks       = 8

@@ -3,6 +3,7 @@ package identity
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -139,5 +140,26 @@ func callError(method string, err error) error {
 	if reason == "" {
 		reason = vlerr.Name
 	}
+	if vlerr.Name == "io.systemd.System" {
+		reason += systemErrno(vlerr.Parameters)
+	}
 	return fmt.Errorf("%s.%s failed: %s", CredsInterface, method, reason)
+}
+
+func systemErrno(params any) string {
+	raw, ok := params.(*json.RawMessage)
+	if !ok || raw == nil {
+		return ""
+	}
+	var p struct {
+		Errno     int    `json:"errno"`
+		ErrnoName string `json:"errnoName"`
+	}
+	if json.Unmarshal(*raw, &p) != nil || p.Errno == 0 {
+		return ""
+	}
+	if p.ErrnoName != "" {
+		return fmt.Sprintf(" (%s)", p.ErrnoName)
+	}
+	return fmt.Sprintf(" (errno %d)", p.Errno)
 }

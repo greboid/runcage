@@ -61,7 +61,8 @@ permissions.
 socket; run it as root. The credential is the first of
 `/etc/credstore.encrypted/age-key` and `/run/credstore.encrypted/age-key`
 that exists, following symlinks, or `--credential PATH`. It is sealed with
-`--with-key` (default `host+tpm2`; `null` is refused).
+`--with-key` (default `auto`: host+tpm2 when a usable TPM2 is present, otherwise
+the host key; `null` is refused).
 
 ```sh
 runcage key list               # recipients, one per line
