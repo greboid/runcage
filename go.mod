@@ -3,7 +3,7 @@ module g5d.dev/runcage
 go 1.27
 
 require (
-	filippo.io/age v1.3.2
+	filippo.io/age v1.4.0
 	github.com/opencontainers/runtime-spec v1.3.0
 	github.com/varlink/go v0.4.0
 	go.yaml.in/yaml/v4 v4.0.0
