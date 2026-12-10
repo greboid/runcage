@@ -7,7 +7,7 @@ require (
 	github.com/opencontainers/runtime-spec v1.3.0
 	github.com/varlink/go v0.4.0
 	go.yaml.in/yaml/v4 v4.0.0
-	golang.org/x/sys v0.50.0
+	golang.org/x/sys v0.51.0
 )
 
 require (
